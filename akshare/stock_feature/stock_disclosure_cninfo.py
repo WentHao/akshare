@@ -55,7 +55,7 @@ def __get_category_dict() -> dict:
 
 
 @lru_cache()
-def __get_stock_json(symbol: str = "沪深京") -> dict:
+def __get_stock_json(symbol: str = "沪深京", timeout: float = 10) -> dict:
     """
     获取巨潮资讯-首页-公告查询-信息披露-股票代码字典
     :param symbol: choice of {"沪深京", "港股", "三板", "基金", "债券"}
@@ -74,7 +74,7 @@ def __get_stock_json(symbol: str = "沪深京") -> dict:
         url = "http://www.cninfo.com.cn/new/data/fund_stock.json"
     elif symbol == "债券":
         url = "http://www.cninfo.com.cn/new/data/bond_stock.json"
-    r = requests.get(url)
+    r = requests.get(url, timeout=timeout)
     text_json = r.json()
     temp_df = pd.DataFrame([item for item in text_json["stockList"]])
     return dict(zip(temp_df["code"], temp_df["orgId"]))
@@ -87,6 +87,7 @@ def stock_zh_a_disclosure_report_cninfo(
     category: str = "",
     start_date: str = "20230618",
     end_date: str = "20231219",
+    timeout: float = 10,
 ) -> pd.DataFrame:
     """
     巨潮资讯-首页-公告查询-信息披露公告
@@ -106,6 +107,8 @@ def stock_zh_a_disclosure_report_cninfo(
     :type start_date: str
     :param end_date: 开始时间
     :type end_date: str
+    :param timeout: 请求超时时间, 单位秒
+    :type timeout: float
     :return: 指定 symbol 的数据
     :rtype: pandas.DataFrame
     """
@@ -120,7 +123,7 @@ def stock_zh_a_disclosure_report_cninfo(
     }
     stock_id_map = ""
     if market == "沪深京" or "基金":
-        stock_id_map = __get_stock_json(market)
+        stock_id_map = __get_stock_json(market, timeout=timeout)
     category_dict = __get_category_dict()
     url = "http://www.cninfo.com.cn/new/hisAnnouncement/query"
     stock_item = "" if symbol == "" else f"{symbol},{stock_id_map[symbol]}"
@@ -142,14 +145,14 @@ def stock_zh_a_disclosure_report_cninfo(
         "sortType": "",
         "isHLtitle": "true",
     }
-    r = requests.post(url, params=payload)
+    r = requests.post(url, params=payload, timeout=timeout)
     text_json = r.json()
     page_num = math.ceil(int(text_json["totalAnnouncement"]) / 30)
     big_df = pd.DataFrame()
     tqdm = get_tqdm()
     for page in tqdm(range(1, page_num + 1), leave=False):
         payload.update({"pageNum": page})
-        r = requests.post(url, data=payload)
+        r = requests.post(url, data=payload, timeout=timeout)
         text_json = r.json()
         temp_df = pd.DataFrame(text_json["announcements"])
         big_df = pd.concat(objs=[big_df, temp_df], ignore_index=True)
